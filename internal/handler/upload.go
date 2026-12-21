@@ -84,40 +84,6 @@ func UploadComicPage(c *gin.Context) {
 	Success(c, UploadResponse{URL: "/uploads/comic/" + artifactId + "/" + volumeId + "/" + chapterId + "/" + filename})
 }
 
-func UploadVideo(c *gin.Context) {
-	artifactId := c.Param("artifactId")
-	volumeId := c.Param("volumeId")
-	chapterId := c.Param("chapterId")
-
-	file, err := c.FormFile("file")
-	if err != nil {
-		BadRequest(c, "no file uploaded")
-		return
-	}
-
-	ext := strings.ToLower(filepath.Ext(file.Filename))
-	if !allowedVideoExtensions[ext] {
-		BadRequest(c, "unsupported video format")
-		return
-	}
-
-	uploadPath := filepath.Join("data", "uploads", "animation", artifactId, volumeId, chapterId)
-	if err := os.MkdirAll(uploadPath, 0755); err != nil {
-		InternalError(c, "failed to create upload directory")
-		return
-	}
-
-	filename := uuid.New().String() + ext
-	filePath := filepath.Join(uploadPath, filename)
-
-	if err := c.SaveUploadedFile(file, filePath); err != nil {
-		InternalError(c, "failed to save file")
-		return
-	}
-
-	Success(c, UploadResponse{URL: "/uploads/animation/" + artifactId + "/" + volumeId + "/" + chapterId + "/" + filename})
-}
-
 func uploadImage(c *gin.Context, subDir string) {
 	file, err := c.FormFile("file")
 	if err != nil {
@@ -206,4 +172,3 @@ func init() {
 	_ = database.DB
 	_ = strconv.Itoa(0)
 }
-

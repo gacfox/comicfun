@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,7 +73,7 @@ import {
   deleteAnimationChapter,
   getAnimationChapter,
 } from "@/services/animation";
-import { uploadCover, uploadVideo } from "@/services/upload";
+import { uploadCover, VideoUploadTask } from "@/services/upload";
 import { listTags } from "@/services/tag";
 import type {
   AnimationDetailResponse,
@@ -83,6 +84,29 @@ import type {
 import type { TagData } from "@/services/tag";
 
 type EditMode = "meta" | "volume" | "chapter";
+
+interface VideoUploadViewState {
+  chapterId: number;
+  fileName: string;
+  status: "uploading" | "merging" | "error";
+  uploadedBytes: number;
+  totalBytes: number;
+  completedChunks: number;
+  totalChunks: number;
+  errorMessage?: string;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KiB", "MiB", "GiB", "TiB"];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex++;
+  }
+  return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
+}
 
 export function AnimationEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -118,9 +142,14 @@ export function AnimationEditPage() {
   const [previewType, setPreviewType] = useState<"image" | "video">("image");
 
   const [uploading, setUploading] = useState(false);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUpload, setVideoUpload] = useState<VideoUploadViewState | null>(
+    null,
+  );
   const coverInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const videoUploadTaskRef = useRef<VideoUploadTask | null>(null);
+  const uploadingVideo =
+    videoUpload?.status === "uploading" || videoUpload?.status === "merging";
   const [availableTags, setAvailableTags] = useState<TagData[]>([]);
 
   const [metaForm, setMetaForm] = useState({
@@ -156,6 +185,10 @@ export function AnimationEditPage() {
       loadData();
     }
   }, [animationId]);
+
+  useEffect(() => {
+    return () => videoUploadTaskRef.current?.cancel();
+  }, []);
 
   const loadData = async () => {
     setLoading(true);
@@ -207,13 +240,26 @@ export function AnimationEditPage() {
     setExpandedVolumes(newExpanded);
   };
 
+  const canLeaveChapter = () => {
+    if (uploadingVideo) {
+      toast.error(t("animation.uploadInProgress"));
+      return false;
+    }
+    videoUploadTaskRef.current?.cancel();
+    videoUploadTaskRef.current = null;
+    setVideoUpload(null);
+    return true;
+  };
+
   const selectMeta = () => {
+    if (!canLeaveChapter()) return;
     setEditMode("meta");
     setSelectedVolume(null);
     setSelectedChapter(null);
   };
 
   const selectVolume = (volume: AnimationVolumeData) => {
+    if (!canLeaveChapter()) return;
     setEditMode("volume");
     setSelectedVolume(volume);
     setSelectedChapter(null);
@@ -227,6 +273,7 @@ export function AnimationEditPage() {
     chapter: AnimationChapterData,
     volume: AnimationVolumeData,
   ) => {
+    if (!canLeaveChapter()) return;
     setEditMode("chapter");
     setSelectedVolume(volume);
     setSelectedChapter(chapter);
@@ -298,31 +345,88 @@ export function AnimationEditPage() {
     setMetaForm({ ...metaForm, coverImgUrl: "" });
   };
 
-  const handleVideoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const runVideoUpload = async (
+    task: VideoUploadTask,
+    chapterId: number,
+  ) => {
+    try {
+      const result = await task.start();
+      if (videoUploadTaskRef.current !== task) return;
+
+      if (selectedChapter?.id === chapterId) {
+        setChapterForm((current) => ({ ...current, videoUrl: result.url }));
+      }
+      videoUploadTaskRef.current = null;
+      setVideoUpload(null);
+      toast.success(t("animation.uploadSuccess"));
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+
+      const message =
+        error instanceof Error ? error.message : t("animation.uploadFailed");
+      if (videoUploadTaskRef.current === task) {
+        setVideoUpload((current) =>
+          current
+            ? { ...current, status: "error", errorMessage: message }
+            : current,
+        );
+      }
+      toast.error(t("animation.uploadFailed"));
+    }
+  };
+
+  const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size <= 0) {
+      toast.error(t("animation.uploadFailed"));
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      return;
+    }
 
     if (!selectedChapter || !selectedVolume) {
       toast.error(t("animation.selectEpisodeFirst"));
       return;
     }
 
-    setUploadingVideo(true);
-    const res = await uploadVideo(
+    videoUploadTaskRef.current?.cancel();
+    const chapterId = selectedChapter.id;
+    const task = new VideoUploadTask({
       file,
-      animationId,
-      selectedVolume.id,
-      selectedChapter.id,
-    );
-    setUploadingVideo(false);
-
-    if (res.code === 0 && res.data) {
-      setChapterForm({ ...chapterForm, videoUrl: res.data.url });
-    }
+      artifactId: animationId,
+      volumeId: selectedVolume.id,
+      chapterId,
+      onProgress: (progress) => {
+        setVideoUpload({
+          chapterId,
+          fileName: file.name,
+          ...progress,
+        });
+      },
+    });
+    videoUploadTaskRef.current = task;
+    void runVideoUpload(task, chapterId);
 
     if (videoInputRef.current) {
       videoInputRef.current.value = "";
     }
+  };
+
+  const cancelVideoUpload = () => {
+    videoUploadTaskRef.current?.cancel();
+    videoUploadTaskRef.current = null;
+    setVideoUpload(null);
+  };
+
+  const retryVideoUpload = () => {
+    const task = videoUploadTaskRef.current;
+    if (!task || !videoUpload) return;
+    setVideoUpload({
+      ...videoUpload,
+      status: "uploading",
+      errorMessage: undefined,
+    });
+    void runVideoUpload(task, videoUpload.chapterId);
   };
 
   const clearVideo = () => {
@@ -449,6 +553,10 @@ export function AnimationEditPage() {
     id: number,
     name: string,
   ) => {
+    if (uploadingVideo) {
+      toast.error(t("animation.uploadInProgress"));
+      return;
+    }
     setDeleteType(type);
     setDeleteTarget({ id, name });
     setDeleteDialogOpen(true);
@@ -866,7 +974,7 @@ export function AnimationEditPage() {
         </h2>
         <Button
           onClick={handleSaveChapter}
-          disabled={saving || !chapterForm.title.trim()}
+          disabled={saving || uploadingVideo || !chapterForm.title.trim()}
         >
           {saving ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -941,6 +1049,82 @@ export function AnimationEditPage() {
               onChange={handleVideoSelect}
             />
           </div>
+
+          {videoUpload && (
+            <div className="max-w-xl rounded-md border bg-muted/30 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {videoUpload.fileName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {videoUpload.status === "merging"
+                      ? t("animation.mergingVideo")
+                      : videoUpload.status === "error"
+                        ? t("animation.uploadFailed")
+                        : t("animation.uploadingVideo")}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-medium">
+                  {Math.min(
+                    100,
+                    Math.round(
+                      (videoUpload.uploadedBytes / videoUpload.totalBytes) * 100,
+                    ),
+                  )}
+                  %
+                </span>
+              </div>
+
+              <Progress
+                value={
+                  videoUpload.status === "merging"
+                    ? 100
+                    : (videoUpload.uploadedBytes / videoUpload.totalBytes) * 100
+                }
+                aria-label={t("animation.uploadProgress")}
+                className="h-2"
+              />
+
+              <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+                <span>
+                  {formatFileSize(videoUpload.uploadedBytes)} /{" "}
+                  {formatFileSize(videoUpload.totalBytes)}
+                </span>
+                <span>
+                  {t("animation.chunkProgress", {
+                    current: videoUpload.completedChunks,
+                    total: videoUpload.totalChunks,
+                  })}
+                </span>
+              </div>
+
+              {videoUpload.status === "error" && (
+                <p className="break-all text-xs text-destructive">
+                  {videoUpload.errorMessage}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                {videoUpload.status === "error" ? (
+                  <>
+                    <Button variant="ghost" size="sm" onClick={cancelVideoUpload}>
+                      {t("common.cancel")}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={retryVideoUpload}>
+                      {t("animation.retryUpload")}
+                    </Button>
+                  </>
+                ) : (
+                  videoUpload.status === "uploading" && (
+                    <Button variant="ghost" size="sm" onClick={cancelVideoUpload}>
+                      {t("common.cancel")}
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -962,7 +1146,9 @@ export function AnimationEditPage() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate("/animation")}
+          onClick={() => {
+            if (canLeaveChapter()) navigate("/animation");
+          }}
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           {t("common.back")}
