@@ -38,6 +38,18 @@ export const zhCN = {
       title: "主题设置",
       description: "选择界面显示主题",
     },
+    subtitles: {
+      title: "动画字幕",
+      description: "提取视频内嵌文本字幕，并在网页播放时显示",
+      available: "FFmpeg 可用",
+      unavailable: "FFmpeg 不可用",
+      recheck: "重新检测",
+      installHint: "请先在服务器安装 ffmpeg 和 ffprobe，安装后才能开启。",
+      runtimeWarning: "功能已启用，但当前运行环境不可用；视频仍可正常播放。",
+      enabled: "字幕功能已开启",
+      disabled: "字幕功能已关闭",
+      enableFailed: "未检测到可用的 FFmpeg，无法开启字幕功能",
+    },
     apikey: {
       title: "API Key 管理",
       description: "颁发长期有效的 API Key，供爬虫等外部程序调用管理接口",

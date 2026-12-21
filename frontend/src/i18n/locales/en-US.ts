@@ -38,6 +38,18 @@ export const enUS = {
       title: "Theme",
       description: "Select interface display theme",
     },
+    subtitles: {
+      title: "Animation Subtitles",
+      description: "Extract embedded text subtitles and display them during web playback",
+      available: "FFmpeg available",
+      unavailable: "FFmpeg unavailable",
+      recheck: "Check again",
+      installHint: "Install ffmpeg and ffprobe on the server before enabling this feature.",
+      runtimeWarning: "Enabled, but the runtime is unavailable. Video playback is unaffected.",
+      enabled: "Subtitles enabled",
+      disabled: "Subtitles disabled",
+      enableFailed: "Cannot enable subtitles without a working FFmpeg installation",
+    },
     apikey: {
       title: "API Keys",
       description:

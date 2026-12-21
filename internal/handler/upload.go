@@ -2,6 +2,7 @@ package handler
 
 import (
 	"comicfun/internal/database"
+	"comicfun/internal/helper"
 	"comicfun/internal/model"
 	"os"
 	"path/filepath"
@@ -166,6 +167,7 @@ func deleteComicPageImage(imageURL string) {
 
 func deleteAnimationVideo(videoURL string) {
 	deleteFile(videoURL)
+	helper.DeleteSubtitleCache(videoURL)
 }
 
 func init() {

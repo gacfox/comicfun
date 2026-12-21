@@ -65,6 +65,20 @@ export interface AnimationChapterData {
   publishTime: string;
 }
 
+export interface AnimationSubtitleTrack {
+  id: string;
+  language: string;
+  label: string;
+  url: string;
+  isDefault: boolean;
+}
+
+export interface AnimationSubtitlesResponse {
+  enabled: boolean;
+  available: boolean;
+  items: AnimationSubtitleTrack[];
+}
+
 export interface AnimationTagData {
   id: number;
   name: string;
@@ -207,6 +221,12 @@ export async function deleteAnimationVolume(volumeId: number) {
 
 export async function getAnimationChapter(chapterId: number) {
   return request<AnimationChapterData>(`/api/animation/chapter/${chapterId}`);
+}
+
+export async function getAnimationChapterSubtitles(chapterId: number) {
+  return request<AnimationSubtitlesResponse>(
+    `/api/animation/chapter/${chapterId}/subtitles`,
+  );
 }
 
 export async function createAnimationChapter(

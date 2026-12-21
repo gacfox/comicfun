@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Captions,
   Check,
   Copy,
   Globe,
@@ -8,13 +9,16 @@ import {
   Loader2,
   Palette,
   Plus,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -62,6 +66,11 @@ import {
   revokeAPIKey,
   type APIKeyData,
 } from "@/services/apikey";
+import {
+  getSubtitleSettings,
+  updateSubtitleSettings,
+  type SubtitleSettings,
+} from "@/services/system";
 
 const languages = [
   { value: "zh-CN", label: "简体中文" },
@@ -73,6 +82,104 @@ const themes = [
   { value: "light", labelKey: "theme.light" },
   { value: "dark", labelKey: "theme.dark" },
 ];
+
+function SubtitleSettingsCard() {
+  const { t } = useTranslation();
+  const [settings, setSettings] = useState<SubtitleSettings>({
+    enabled: false,
+    available: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const loadSettings = async () => {
+    setLoading(true);
+    const res = await getSubtitleSettings();
+    if (res.code === 0 && res.data) {
+      setSettings(res.data);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const handleToggle = async (enabled: boolean) => {
+    setSaving(true);
+    const res = await updateSubtitleSettings(enabled);
+    setSaving(false);
+
+    if (res.code === 0 && res.data) {
+      setSettings(res.data);
+      toast.success(
+        t(enabled ? "settings.subtitles.enabled" : "settings.subtitles.disabled"),
+      );
+    } else if (enabled) {
+      toast.error(t("settings.subtitles.enableFailed"));
+    } else {
+      toast.error(t("common.error"));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Captions className="w-5 h-5" />
+              {t("settings.subtitles.title")}
+            </CardTitle>
+            <CardDescription>
+              {t("settings.subtitles.description")}
+            </CardDescription>
+          </div>
+          <Switch
+            checked={settings.enabled}
+            disabled={
+              loading || saving || (!settings.available && !settings.enabled)
+            }
+            onCheckedChange={handleToggle}
+            aria-label={t("settings.subtitles.title")}
+          />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <Badge variant={settings.available ? "secondary" : "outline"}>
+            {loading
+              ? t("common.loading")
+              : settings.available
+                ? t("settings.subtitles.available")
+                : t("settings.subtitles.unavailable")}
+          </Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadSettings}
+            disabled={loading || saving}
+          >
+            <RefreshCw
+              className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`}
+            />
+            {t("settings.subtitles.recheck")}
+          </Button>
+        </div>
+        {!settings.available && (
+          <p className="text-sm text-muted-foreground">
+            {t("settings.subtitles.installHint")}
+          </p>
+        )}
+        {settings.enabled && !settings.available && (
+          <p className="text-sm text-destructive">
+            {t("settings.subtitles.runtimeWarning")}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function APIKeyCard() {
   const { t } = useTranslation();
@@ -399,6 +506,7 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
+          {user?.isAdmin === 1 && <SubtitleSettingsCard />}
           {user?.isAdmin === 1 && <APIKeyCard />}
         </div>
       </div>

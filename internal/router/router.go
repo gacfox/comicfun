@@ -47,12 +47,15 @@ func Setup(r *gin.Engine) {
 			auth.GET("/comic/chapter/:chapterId", handler.GetComicChapter)
 			auth.GET("/comic/:id/export", handler.ExportComicChapter)
 			auth.GET("/animation/chapter/:chapterId", handler.GetAnimationChapter)
+			auth.GET("/animation/chapter/:chapterId/subtitles", handler.GetAnimationChapterSubtitles)
 			auth.GET("/animation/:id/export", handler.ExportAnimationChapter)
 			auth.GET("/novel/:id/export/txt", handler.ExportNovelTxt)
 		}
 
 		admin := api.Group("").Use(middleware.AuthRequired(), middleware.AdminRequired())
 		{
+			admin.GET("/settings/subtitles", handler.GetSubtitleSettings)
+			admin.PUT("/settings/subtitles", handler.UpdateSubtitleSettings)
 			admin.POST("/apikey/create", handler.CreateAPIKey)
 			admin.GET("/apikey/list", handler.ListAPIKeys)
 			admin.DELETE("/apikey/revoke/:id", handler.RevokeAPIKey)

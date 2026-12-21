@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import Player from "xgplayer";
+import Player, { TextTrack } from "xgplayer";
 import "xgplayer/dist/index.min.css";
+import "xgplayer-subtitles/es/style/index.css";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,12 +18,19 @@ import {
   getAnimation,
   getAnimationStructure,
   getAnimationChapter,
+  getAnimationChapterSubtitles,
 } from "@/services/animation";
 import { updateHistory, getHistory } from "@/services/history";
 import type {
   AnimationVolumeWithChapters,
   AnimationChapterData,
+  AnimationSubtitleTrack,
 } from "@/services/animation";
+
+interface TextTrackController {
+  updateSubtitles: (tracks: AnimationSubtitleTrack[]) => void;
+  switchSubTitle: (track: { id: string; language: string }) => void;
+}
 
 export function AnimationPlayerPage() {
   const { animationId, volumeId, chapterId } = useParams<{
@@ -124,6 +132,40 @@ export function AnimationPlayerPage() {
         playbackRate: [0.75, 1, 1.25, 1.5, 2],
         startTime: startPosition > 0 ? startPosition : undefined,
       });
+
+      const player = playerRef.current;
+      void getAnimationChapterSubtitles(currentChapterId)
+        .then((res) => {
+          if (
+            destroyed ||
+            playerRef.current !== player ||
+            res.code !== 0 ||
+            !res.data?.enabled ||
+            !res.data.available ||
+            res.data.items.length === 0
+          ) {
+            return;
+          }
+
+          player.registerPlugin(TextTrack);
+          const textTrack = (
+            player as Player & {
+              plugins?: { texttrack?: TextTrackController };
+            }
+          ).plugins?.texttrack;
+          if (!textTrack) return;
+
+          textTrack.updateSubtitles(res.data.items);
+          const defaultTrack =
+            res.data.items.find((track) => track.isDefault) ?? res.data.items[0];
+          textTrack.switchSubTitle({
+            id: defaultTrack.id,
+            language: defaultTrack.language,
+          });
+        })
+        .catch(() => {
+          // Subtitle failures must not interrupt video playback.
+        });
 
       historyPositionRef.current = startPosition;
 
