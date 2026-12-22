@@ -45,11 +45,7 @@ export function Layout({ children }: LayoutProps) {
             showCloseButton={false}
             aria-describedby={undefined}
           >
-            <Sidebar
-              collapsed={false}
-              onToggle={() => setMobileMenuOpen(false)}
-              variant="mobile"
-            />
+            <Sidebar collapsed={false} variant="mobile" />
           </SheetContent>
         </Sheet>
       </div>
@@ -58,9 +54,14 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div className="flex h-screen bg-background">
-      <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
+      <Sidebar collapsed={collapsed} />
       <div className="flex flex-col flex-1 overflow-hidden">
-        <Header onMenuClick={() => {}} isMobile={isMobile} />
+        <Header
+          onMenuClick={() => {}}
+          isMobile={isMobile}
+          sidebarCollapsed={collapsed}
+          onSidebarToggle={toggleSidebar}
+        />
         <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>
     </div>

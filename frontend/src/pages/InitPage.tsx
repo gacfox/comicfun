@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,9 +58,7 @@ export function InitPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <div className="p-3 rounded-full bg-primary/10">
-              <BookOpen className="w-8 h-8 text-primary" />
-            </div>
+            <Logo className="h-16 w-16" />
           </div>
           <CardTitle className="text-2xl">{t("init.title")}</CardTitle>
           <CardDescription>{t("init.subtitle")}</CardDescription>

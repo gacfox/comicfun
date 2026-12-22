@@ -15,11 +15,9 @@ import {
   Book,
   ChevronDown,
   ChevronRight,
-  PanelLeftClose,
-  PanelLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/Logo";
 import {
   Collapsible,
   CollapsibleContent,
@@ -51,7 +49,6 @@ interface MenuItem {
 
 interface SidebarProps {
   collapsed: boolean;
-  onToggle: () => void;
   variant?: "desktop" | "mobile";
 }
 
@@ -316,10 +313,8 @@ function MenuItems({ collapsed }: { collapsed: boolean }) {
 
 export function Sidebar({
   collapsed,
-  onToggle,
   variant = "desktop",
 }: SidebarProps) {
-  const { t } = useTranslation();
   const isMobileDrawer = variant === "mobile";
 
   return (
@@ -336,36 +331,13 @@ export function Sidebar({
           collapsed ? "justify-center" : "px-3",
         )}
       >
-        {collapsed ? (
-          isMobileDrawer ? (
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-6 h-6 text-primary" />
-              <span className="font-semibold text-lg">ComicFun</span>
-            </div>
-          ) : (
-            <Button variant="ghost" size="icon" onClick={onToggle}>
-              <PanelLeft className="w-4 h-4" />
-              <span className="sr-only">{t("layout.toggleSidebar")}</span>
-            </Button>
-          )
+        {collapsed && !isMobileDrawer ? (
+          <Logo className="h-8 w-8 shrink-0" />
         ) : (
-          <>
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-6 h-6 text-primary" />
-              <span className="font-semibold text-lg">ComicFun</span>
-            </div>
-            {!isMobileDrawer && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onToggle}
-                className="ml-auto"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-                <span className="sr-only">{t("layout.toggleSidebar")}</span>
-              </Button>
-            )}
-          </>
+          <div className="flex items-center gap-2">
+            <Logo className="h-8 w-8 shrink-0" />
+            <span className="font-semibold text-lg">ComicFun</span>
+          </div>
         )}
       </div>
 

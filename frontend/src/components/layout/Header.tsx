@@ -10,6 +10,8 @@ import {
   Settings,
   Github,
   Menu,
+  PanelLeft,
+  PanelLeftClose,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuthStore } from "@/stores";
@@ -36,9 +38,16 @@ import {
 interface HeaderProps {
   onMenuClick: () => void;
   isMobile: boolean;
+  sidebarCollapsed?: boolean;
+  onSidebarToggle?: () => void;
 }
 
-export function Header({ onMenuClick, isMobile }: HeaderProps) {
+export function Header({
+  onMenuClick,
+  isMobile,
+  sidebarCollapsed,
+  onSidebarToggle,
+}: HeaderProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, clearAuth } = useAuthStore();
@@ -131,9 +140,18 @@ export function Header({ onMenuClick, isMobile }: HeaderProps) {
   return (
     <header className="flex items-center justify-between h-14 px-4 border-b bg-background">
       <div className="flex items-center gap-2">
-        {isMobile && (
+        {isMobile ? (
           <Button variant="ghost" size="icon" onClick={onMenuClick}>
             <Menu className="w-5 h-5" />
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" onClick={onSidebarToggle}>
+            {sidebarCollapsed ? (
+              <PanelLeft className="w-5 h-5" />
+            ) : (
+              <PanelLeftClose className="w-5 h-5" />
+            )}
+            <span className="sr-only">{t("layout.toggleSidebar")}</span>
           </Button>
         )}
         <Breadcrumb>
